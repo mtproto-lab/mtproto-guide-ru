@@ -1,0 +1,33 @@
+name: Docs Link Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  relative-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check relative markdown links
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path(".")
+          errors = []
+          link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+          for md in root.rglob("*.md"):
+              text = md.read_text(encoding="utf-8")
+              for m in link_re.finditer(text):
+                  target = m.group(1).split("#", 1)[0].strip()
+                  if not target or target.startswith(("http://", "https://", "mailto:", "tg://")):
+                      continue
+                  resolved = (md.parent / target).resolve()
+                  if not resolved.exists():
+                      errors.append(f"{md}: broken relative link -> {target}")
+          if errors:
+              print("\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print("All relative markdown links are valid.")
+          PY
